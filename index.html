@@ -1,4 +1,4 @@
- <!DOCTYPE html>
+<!DOCTYPE html>
 <html lang="en">
 <head>
   <meta charset="UTF-8">
@@ -15,45 +15,16 @@
     }
     .container {
       width: 100%;
-      max-width: 650px;
+      max-width: 600px;
       background: #ffffff;
       padding: 25px;
       border-radius: 10px;
       box-shadow: 0 4px 10px rgba(0, 0, 0, 0.1);
     }
-    .header-bar {
-      display: flex;
-      justify-content: space-between;
-      align-items: center;
-      margin-bottom: 20px;
-      border-bottom: 2px solid #f0f0f0;
-      padding-bottom: 15px;
-    }
     h1 {
+      text-align: center;
       color: #333;
-      margin: 0;
-      font-size: 24px;
-    }
-    .tabs {
-      display: flex;
-      gap: 8px;
-    }
-    .tab-btn {
-      padding: 8px 14px;
-      border: 1px solid #007bff;
-      background: #fff;
-      color: #007bff;
-      border-radius: 6px;
-      cursor: pointer;
-      font-weight: bold;
-      transition: 0.2s;
-    }
-    .tab-btn.active {
-      background: #007bff;
-      color: #fff;
-    }
-    .tab-btn:hover:not(.active) {
-      background: #e9f2ff;
+      margin-bottom: 20px;
     }
     input[type="text"] {
       width: 100%;
@@ -63,14 +34,6 @@
       border-radius: 6px;
       box-sizing: border-box;
       font-size: 16px;
-    }
-    .edit-input {
-      width: 100%;
-      padding: 8px;
-      border: 1px solid #bbb;
-      border-radius: 4px;
-      box-sizing: border-box;
-      font-size: 14px;
     }
     table {
       width: 100%;
@@ -86,44 +49,7 @@
       color: white;
     }
     tr:hover {
-      background-color: #f9f9f9;
-    }
-    .admin-controls {
-      display: none;
-      margin-top: 20px;
-      justify-content: space-between;
-      align-items: center;
-      gap: 10px;
-      flex-wrap: wrap;
-    }
-    .btn {
-      padding: 10px 16px;
-      border: none;
-      border-radius: 6px;
-      cursor: pointer;
-      font-size: 14px;
-      font-weight: bold;
-      color: white;
-    }
-    .btn-add {
-      background-color: #17a2b8;
-    }
-    .btn-add:hover {
-      background-color: #138496;
-    }
-    .btn-save {
-      background-color: #28a745;
-    }
-    .btn-save:hover {
-      background-color: #218838;
-    }
-    .btn-delete {
-      background-color: #dc3545;
-      padding: 6px 10px;
-      font-size: 12px;
-    }
-    .btn-delete:hover {
-      background-color: #c82333;
+      background-color: #f1f1f1;
     }
     .status {
       text-align: center;
@@ -136,19 +62,12 @@
 <body>
 
 <div class="container">
-  <div class="header-bar">
-    <h1>📞 Phone Directory</h1>
-    <div class="tabs">
-      <button id="viewTabBtn" class="tab-btn active" onclick="switchMode('view')">Directory</button>
-      <button id="adminTabBtn" class="tab-btn" onclick="switchMode('admin')">🔒 Edit / Admin</button>
-    </div>
-  </div>
-
+  <h1>📞 Phone Directory</h1>
   <input type="text" id="searchInput" onkeyup="filterContacts()" placeholder="Search by name or number...">
   
   <table id="contactsTable">
     <thead>
-      <tr id="tableHeader">
+      <tr>
         <th>Name</th>
         <th>Mobile Number</th>
       </tr>
@@ -157,200 +76,51 @@
       <tr><td colspan="2" style="text-align:center;">Waiting for contacts from Arduino...</td></tr>
     </tbody>
   </table>
-
-  <div class="admin-controls" id="adminControls">
-    <button class="btn btn-add" onclick="addNewRow()">+ Add Contact</button>
-    <button class="btn btn-save" onclick="saveContacts()">💾 Save Changes</button>
-  </div>
-
   <div class="status" id="lastUpdated">Auto-refreshing every 10 seconds</div>
 </div>
 
 <script>
-  let contactsData = [];
-  let isAdminMode = false;
-  let refreshInterval = null;
-
   async function loadContacts() {
-    if (isAdminMode) return; // Pause auto-sync while editing
-
     try {
+      // Fetches contacts.json with a timestamp to prevent browser caching
       const response = await fetch('contacts.json?t=' + new Date().getTime());
       if (!response.ok) throw new Error('No contacts yet');
       
-      contactsData = await response.json();
-      renderTable();
+      const contacts = await response.json();
+      const tbody = document.getElementById('contactsBody');
+      tbody.innerHTML = '';
+
+      if (contacts.length === 0) {
+        tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;">Directory is empty.</td></tr>';
+        return;
+      }
+
+      contacts.forEach(contact => {
+        const row = `<tr>
+          <td><strong>${contact.name}</strong></td>
+          <td><a href="tel:${contact.phone}">${contact.phone}</a></td>
+        </tr>`;
+        tbody.innerHTML += row;
+      });
+      
+      filterContacts(); // Re-apply search filter if user is typing
       document.getElementById('lastUpdated').innerText = 'Last synced: ' + new Date().toLocaleTimeString();
     } catch (error) {
-      // Fallback to localStorage if contacts.json is not reachable yet
-      const savedLocal = localStorage.getItem('directory_contacts');
-      if (savedLocal) {
-        contactsData = JSON.parse(savedLocal);
-        renderTable();
-      }
+      // Keeps waiting message until Python uploads the first contact
     }
-  }
-
-  function switchMode(mode) {
-    if (mode === 'admin') {
-      if (!isAdminMode) {
-        const pwd = prompt('Enter Admin Password:');
-        if (pwd !== 'admin') {
-          alert('Incorrect password!');
-          return;
-        }
-      }
-      isAdminMode = true;
-      document.getElementById('adminTabBtn').classList.add('active');
-      document.getElementById('viewTabBtn').classList.remove('active');
-      document.getElementById('adminControls').style.display = 'flex';
-      document.getElementById('lastUpdated').innerText = 'Admin Mode Active (Auto-refresh paused)';
-    } else {
-      isAdminMode = false;
-      document.getElementById('viewTabBtn').classList.add('active');
-      document.getElementById('adminTabBtn').classList.remove('active');
-      document.getElementById('adminControls').style.display = 'none';
-      loadContacts();
-    }
-    renderTable();
-  }
-
-  function renderTable() {
-    const thead = document.getElementById('tableHeader');
-    const tbody = document.getElementById('contactsBody');
-    tbody.innerHTML = '';
-
-    // Update table headers based on mode
-    if (isAdminMode) {
-      thead.innerHTML = `
-        <th>Name</th>
-        <th>Mobile Number</th>
-        <th style="width: 70px; text-align: center;">Action</th>
-      `;
-    } else {
-      thead.innerHTML = `
-        <th>Name</th>
-        <th>Mobile Number</th>
-      `;
-    }
-
-    if (contactsData.length === 0 && !isAdminMode) {
-      tbody.innerHTML = '<tr><td colspan="2" style="text-align:center;">Directory is empty.</td></tr>';
-      return;
-    }
-
-    contactsData.forEach((contact, index) => {
-      if (isAdminMode) {
-        const row = `<tr>
-          <td><input type="text" class="edit-input name-input" value="${escapeHtml(contact.name)}" placeholder="Enter name"></td>
-          <td><input type="text" class="edit-input phone-input" value="${escapeHtml(contact.phone)}" placeholder="Enter number"></td>
-          <td style="text-align: center;">
-            <button class="btn btn-delete" onclick="deleteRow(this)">Delete</button>
-          </td>
-        </tr>`;
-        tbody.innerHTML += row;
-      } else {
-        const row = `<tr>
-          <td><strong>${escapeHtml(contact.name)}</strong></td>
-          <td><a href="tel:${escapeHtml(contact.phone)}">${escapeHtml(contact.phone)}</a></td>
-        </tr>`;
-        tbody.innerHTML += row;
-      }
-    });
-
-    filterContacts();
-  }
-
-  function addNewRow() {
-    const tbody = document.getElementById('contactsBody');
-    const row = document.createElement('tr');
-    row.innerHTML = `
-      <td><input type="text" class="edit-input name-input" value="" placeholder="Enter name"></td>
-      <td><input type="text" class="edit-input phone-input" value="" placeholder="Enter number"></td>
-      <td style="text-align: center;">
-        <button class="btn btn-delete" onclick="deleteRow(this)">Delete</button>
-      </td>
-    `;
-    tbody.appendChild(row);
-  }
-
-  function deleteRow(btn) {
-    const row = btn.closest('tr');
-    row.remove();
-  }
-
-  async function saveContacts() {
-    const rows = document.querySelectorAll('#contactsBody tr');
-    const updatedList = [];
-
-    rows.forEach(row => {
-      const nameInput = row.querySelector('.name-input');
-      const phoneInput = row.querySelector('.phone-input');
-      if (nameInput && phoneInput) {
-        const name = nameInput.value.trim();
-        const phone = phoneInput.value.trim();
-        if (name || phone) {
-          updatedList.push({ name, phone });
-        }
-      }
-    });
-
-    contactsData = updatedList;
-    
-    // 1. Save to browser localStorage
-    localStorage.setItem('directory_contacts', JSON.stringify(contactsData));
-
-    // 2. Optional: If your Python script runs a local HTTP POST server (e.g., Flask/http.server), 
-    // it will automatically receive the updated JSON here:
-    try {
-      await fetch('/save_contacts', {
-        method: 'POST',
-        headers: { 'Content-Type': 'application/json' },
-        body: JSON.stringify(contactsData)
-      });
-    } catch (e) {
-      // Ignore if running purely as static files without a POST handler
-    }
-
-    // 3. Download updated contacts.json so you can overwrite the file directly
-    const blob = new Blob([JSON.stringify(contactsData, null, 2)], { type: 'application/json' });
-    const url = URL.createObjectURL(blob);
-    const a = document.createElement('a');
-    a.href = url;
-    a.download = 'contacts.json';
-    a.click();
-    URL.revokeObjectURL(url);
-
-    alert('Changes saved! Updated contacts.json has been downloaded.');
-    switchMode('view');
   }
 
   function filterContacts() {
     const input = document.getElementById('searchInput').value.toLowerCase();
     const rows = document.querySelectorAll('#contactsBody tr');
     rows.forEach(row => {
-      if (isAdminMode) {
-        const nameVal = row.querySelector('.name-input')?.value.toLowerCase() || '';
-        const phoneVal = row.querySelector('.phone-input')?.value.toLowerCase() || '';
-        row.style.display = (nameVal.includes(input) || phoneVal.includes(input)) ? '' : 'none';
-      } else {
-        const text = row.innerText.toLowerCase();
-        row.style.display = text.includes(input) ? '' : 'none';
-      }
+      const text = row.innerText.toLowerCase();
+      row.style.display = text.includes(input) ? '' : 'none';
     });
   }
 
-  function escapeHtml(text) {
-    if (!text) return '';
-    return text.replace(/&/g, "&amp;")
-               .replace(/</g, "&lt;")
-               .replace(/>/g, "&gt;")
-               .replace(/"/g, "&quot;")
-               .replace(/'/g, "&#039;");
-  }
-
   loadContacts();
-  refreshInterval = setInterval(loadContacts, 10000);
+  setInterval(loadContacts, 10000); // Checks for new numbers every 10 seconds
 </script>
 
 </body>
